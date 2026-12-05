@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f3ecdf">
+<title>우리집 앨범</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="paper" data-storage="{{STORAGE}}">
+<header class="masthead">
+  <div class="masthead-row">
+    <div>
+      <p class="kicker" id="issue-line">가족 사진첩</p>
+      <h1 class="mast-title"><a href="/">우리집 앨범</a></h1>
+    </div>
+    <div class="mast-actions">
+      <label class="btn-ink upload-btn" for="file-input">사진 올리기</label>
+      <input id="file-input" type="file" accept="image/*" multiple hidden>
+      <form method="post" action="/logout"><button class="btn-text" type="submit">나가기</button></form>
+    </div>
+  </div>
+  <div class="rule-double"></div>
+  <nav class="year-index" id="year-index" aria-label="연도 바로가기"></nav>
+</header>
+
+<section class="upload-tray" id="upload-tray" hidden aria-live="polite">
+  <div class="tray-head"><h2>올리는 중</h2><button class="btn-text" id="tray-close" type="button">접기</button></div>
+  <ol id="upload-list"></ol>
+</section>
+
+<main id="album" class="album" aria-busy="true">
+  <p class="loading">앨범을 펼치는 중…</p>
+</main>
+
+<div class="drop-hint" id="drop-hint" hidden><p>여기에 놓으면 앨범에 붙여요</p></div>
+
+<dialog class="lightbox" id="lightbox" aria-label="사진 크게 보기">
+  <div class="lb-top">
+    <span class="lb-count" id="lb-count"></span>
+    <button class="lb-btn" id="lb-close" type="button">닫기 ✕</button>
+  </div>
+  <div class="lb-stage" id="lb-stage">
+    <button class="lb-nav prev" id="lb-prev" type="button" aria-label="이전 사진">‹</button>
+    <img id="lb-img" alt="">
+    <button class="lb-nav next" id="lb-next" type="button" aria-label="다음 사진">›</button>
+  </div>
+  <div class="lb-caption">
+    <div class="lb-meta">
+      <p class="lb-year" id="lb-year"></p>
+      <p class="lb-source" id="lb-source"></p>
+      <p class="lb-note" id="lb-note"></p>
+    </div>
+    <form class="lb-fix" id="lb-fix">
+      <label for="lb-year-input">연도 고치기</label>
+      <div class="lb-fix-row">
+        <input id="lb-year-input" type="number" inputmode="numeric" min="1900" max="2100" placeholder="예: 1998">
+        <button type="submit" class="btn-paper">저장</button>
+      </div>
+    </form>
+    <div class="lb-links">
+      <a id="lb-orig" href="#" target="_blank" rel="noopener">원본 보기</a>
+      <button type="button" class="btn-text danger" id="lb-delete">이 사진 지우기</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="/app.js" defer></script>
+</body>
+</html>
