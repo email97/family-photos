@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env*
+*.local.json
+*.local.toml
+secret*.txt

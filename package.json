@@ -1,0 +1,13 @@
+{
+  "name": "family-photos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "node --check src/worker.js && node --check src/exif.js && node --check src/client.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

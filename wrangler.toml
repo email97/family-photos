@@ -1,0 +1,31 @@
+name = "family-photos"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# HTML/CSS and the browser script are bundled as text modules.
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/*.css", "**/client.js"]
+fallthrough = false
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "family-photos"
+database_id = "REPLACE_WITH_YOUR_D1_ID"
+
+# Image storage: R2 is preferred. If R2 is bound as PHOTOS it is used;
+# otherwise images go to the KV namespace below (25 MB per file limit).
+# [[r2_buckets]]
+# binding = "PHOTOS"
+# bucket_name = "family-photos"
+
+[[kv_namespaces]]
+binding = "IMAGES_KV"
+id = "REPLACE_WITH_YOUR_KV_ID"
+
+[observability]
+enabled = true
