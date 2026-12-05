@@ -4,68 +4,84 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#f3ecdf">
+<meta name="theme-color" content="#ffffff">
 <title>우리집 앨범</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="paper" data-storage="{{STORAGE}}">
-<header class="masthead">
-  <div class="masthead-row">
-    <div>
-      <p class="kicker" id="issue-line">가족 사진첩</p>
-      <h1 class="mast-title"><a href="/">우리집 앨범</a></h1>
-    </div>
-    <div class="mast-actions">
-      <label class="btn-ink upload-btn" for="file-input">사진 올리기</label>
+<body data-storage="{{STORAGE}}">
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="3.2"/>
+          <circle cx="8.4" cy="10.2" r="1.4"/>
+          <path d="M21 15.2 16.2 11 10 17"/>
+        </svg>
+      </span>
+      <span class="brand-name">우리집 앨범</span>
+      <span class="brand-count" id="issue-line"></span>
+    </a>
+    <div class="header-actions">
+      <label class="btn btn-primary" for="file-input">+ 사진 올리기</label>
       <input id="file-input" type="file" accept="image/*" multiple hidden>
-      <form method="post" action="/logout"><button class="btn-text" type="submit">나가기</button></form>
+      <form method="post" action="/logout"><button class="btn btn-ghost" type="submit">나가기</button></form>
     </div>
   </div>
-  <div class="rule-double"></div>
-  <nav class="year-index" id="year-index" aria-label="연도 바로가기"></nav>
+  <nav class="year-bar" id="year-index" aria-label="연도"></nav>
 </header>
 
-<section class="upload-tray" id="upload-tray" hidden aria-live="polite">
-  <div class="tray-head"><h2>올리는 중</h2><button class="btn-text" id="tray-close" type="button">접기</button></div>
-  <ol id="upload-list"></ol>
-</section>
-
 <main id="album" class="album" aria-busy="true">
-  <p class="loading">앨범을 펼치는 중…</p>
+  <p class="loading">불러오는 중</p>
 </main>
 
-<div class="drop-hint" id="drop-hint" hidden><p>여기에 놓으면 앨범에 붙여요</p></div>
+<aside class="upload-tray" id="upload-tray" hidden aria-live="polite">
+  <div class="tray-head">
+    <h2>사진 올리는 중</h2>
+    <button class="icon-btn" id="tray-close" type="button" aria-label="닫기">✕</button>
+  </div>
+  <ol id="upload-list"></ol>
+</aside>
+
+<div class="drop-hint" id="drop-hint" hidden>
+  <div class="drop-box"><p>여기에 사진을 놓아 올리기</p></div>
+</div>
 
 <dialog class="lightbox" id="lightbox" aria-label="사진 크게 보기">
   <div class="lb-top">
     <span class="lb-count" id="lb-count"></span>
-    <button class="lb-btn" id="lb-close" type="button">닫기 ✕</button>
+    <button class="lb-close" id="lb-close" type="button" aria-label="닫기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
   </div>
   <div class="lb-stage" id="lb-stage">
-    <button class="lb-nav prev" id="lb-prev" type="button" aria-label="이전 사진">‹</button>
+    <button class="lb-nav prev" id="lb-prev" type="button" aria-label="이전 사진">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+    </button>
     <img id="lb-img" alt="">
-    <button class="lb-nav next" id="lb-next" type="button" aria-label="다음 사진">›</button>
+    <button class="lb-nav next" id="lb-next" type="button" aria-label="다음 사진">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>
+    </button>
   </div>
-  <div class="lb-caption">
-    <div class="lb-meta">
+  <div class="lb-bottom">
+    <div class="lb-info">
       <p class="lb-year" id="lb-year"></p>
-      <p class="lb-source" id="lb-source"></p>
+      <p class="lb-sub" id="lb-source"></p>
       <p class="lb-note" id="lb-note"></p>
     </div>
-    <form class="lb-fix" id="lb-fix">
-      <label for="lb-year-input">연도 고치기</label>
-      <div class="lb-fix-row">
-        <input id="lb-year-input" type="number" inputmode="numeric" min="1900" max="2100" placeholder="예: 1998">
-        <button type="submit" class="btn-paper">저장</button>
+    <form class="lb-year-form" id="lb-fix">
+      <label for="lb-year-input">연도</label>
+      <div class="lb-year-row">
+        <input id="lb-year-input" type="number" inputmode="numeric" min="1900" max="2100" placeholder="1998">
+        <button type="submit" class="btn btn-light">저장</button>
       </div>
     </form>
-    <div class="lb-links">
-      <a id="lb-orig" href="#" target="_blank" rel="noopener">원본 보기</a>
-      <button type="button" class="btn-text danger" id="lb-delete">이 사진 지우기</button>
+    <div class="lb-actions">
+      <a id="lb-orig" href="#" target="_blank" rel="noopener">원본</a>
+      <button type="button" class="lb-delete" id="lb-delete">삭제</button>
     </div>
   </div>
 </dialog>

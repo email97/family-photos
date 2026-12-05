@@ -5,8 +5,8 @@ A small private photo album for one family, running on Cloudflare Workers.
 - **One shared password.** No accounts, no email sign-in. Everyone in the family uses the same password.
 - **Upload from a phone or computer.** Pick several photos at once from the camera roll, or drag and drop on desktop.
 - **Sorted by year automatically.** The year comes from the photo's EXIF `DateTimeOriginal`. When a photo has no date (scans, messenger downloads, screenshots), a Workers AI vision model estimates the year, and the photo is marked **추정** (estimated). Anyone can correct the year in the lightbox.
-- **Year-by-year gallery**, newest first, with a lightbox (swipe or arrow keys). Built for a 360px phone screen first.
-- The UI is in Korean, styled like a printed family album: cream paper, ink, white print borders, and big serif year headings (Gowun Batang + IBM Plex Sans KR).
+- **Year-by-year gallery**, newest first, with a lightbox (swipe or arrow keys). A tight, modern photo grid with a sticky header and year filter; built for a 360px phone screen first.
+- The UI is in Korean and deliberately plain: white surfaces, thin hairlines, one ink-black accent, and Pretendard with system-font fallback.
 
 ## How it works
 

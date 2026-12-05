@@ -15,8 +15,8 @@ const SEC_HEADERS = {
   'Referrer-Policy': 'same-origin',
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy':
-    "default-src 'self'; img-src 'self' blob: data:; style-src 'self' https://fonts.googleapis.com; " +
-    "font-src https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'self'; img-src 'self' blob: data:; style-src 'self' https://cdn.jsdelivr.net; " +
+    "font-src 'self' https://cdn.jsdelivr.net; script-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 function respond(body, init = {}) {
   const h = new Headers(init.headers || {});
@@ -156,10 +156,10 @@ async function uploadPhoto(req, env) {
   const st = storage(env);
   const form = await req.formData();
   const file = form.get('file');
-  if (!file || typeof file === 'string') return json({ error: '사진 파일이 없어요.' }, 400);
+  if (!file || typeof file === 'string') return json({ error: '사진 파일이 없습니다.' }, 400);
   if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name || ''))
-    return json({ error: '이미지 파일만 올릴 수 있어요.' }, 415);
-  if (file.size > st.maxBytes) return json({ error: `파일이 너무 커요 (최대 ${Math.floor(st.maxBytes / 1048576)}MB).` }, 413);
+    return json({ error: '이미지 파일만 올릴 수 있습니다.' }, 415);
+  if (file.size > st.maxBytes) return json({ error: `파일이 너무 큽니다 (최대 ${Math.floor(st.maxBytes / 1048576)}MB).` }, 413);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const thumb = form.get('thumb');
@@ -227,7 +227,7 @@ export default {
     if (p === '/favicon.svg' && m === 'GET') return respond(FAVICON, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' } });
     if (p === '/login' && m === 'GET') {
       if (await isAuthed(req, env)) return redirect('/');
-      return html(LOGIN_HTML.replace('{{ERROR}}', url.searchParams.has('e') ? '<p class="login-error" role="alert">비밀번호가 맞지 않아요. 다시 한 번 적어 주세요.</p>' : ''));
+      return html(LOGIN_HTML.replace('{{ERROR}}', url.searchParams.has('e') ? '<p class="login-error" role="alert">비밀번호가 맞지 않습니다.</p>' : ''));
     }
     if (p === '/login' && m === 'POST') {
       if (!sameOrigin(req)) return respond('forbidden', { status: 403 });
@@ -265,9 +265,9 @@ export default {
       return json({ error: 'not found' }, 404);
     } catch (e) {
       console.log('error', e?.stack || e);
-      return json({ error: '서버에서 문제가 생겼어요.' }, 500);
+      return json({ error: '서버에서 문제가 발생했습니다.' }, 500);
     }
   },
 };
 
-const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="10" width="52" height="44" fill="#fbf7ef" stroke="#2a241e" stroke-width="3"/><rect x="13" y="17" width="38" height="26" fill="#b4532a"/><circle cx="24" cy="26" r="4" fill="#f1e3c8"/></svg>`;
+const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#111"/><g fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><rect x="16" y="20" width="32" height="24" rx="5"/><circle cx="24.5" cy="28.5" r="2.4"/><path d="M48 38.5 40 31l-9.5 9.5"/></g></svg>`;

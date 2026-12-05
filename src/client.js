@@ -8,21 +8,16 @@
   let current = -1;
 
   const SOURCE_LABEL = {
-    exif: '사진 속 촬영 정보로 정한 연도',
-    ai: 'AI가 사진을 보고 추정한 연도',
-    manual: '가족이 직접 고친 연도',
-    unknown: '연도를 아직 모르는 사진',
+    exif: '촬영 정보',
+    ai: 'AI 추정',
+    manual: '직접 지정',
+    unknown: '연도 정보 없음',
   };
 
   const CONF = { low: '낮음', medium: '보통', high: '높음' };
   function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function dateLabel(p) {
     if (p.takenAt) { const [, m, d] = p.takenAt.slice(0, 10).split('-'); return `${+m}월 ${+d}일`; }
-    return '';
-  }
-  function stamp(p) {
-    if (p.yearSource === 'ai') return '<span class="stamp" title="AI 추정">추정</span>';
-    if (p.yearSource === 'manual') return '<span class="stamp manual">고침</span>';
     return '';
   }
 
@@ -53,11 +48,12 @@
   function render() {
     album.setAttribute('aria-busy', 'false');
     const total = photos.length;
-    $('#issue-line').textContent = total ? `가족 사진첩 · ${total}장` : '가족 사진첩';
+    $('#issue-line').textContent = total ? `${total}장` : '';
     if (!total) {
-      album.innerHTML = `<div class="empty"><h2>아직 한 장도 붙어 있지 않아요.</h2>
-        <p>휴대폰 앨범에서 여러 장을 한꺼번에 골라도 돼요. 찍은 날짜가 남아 있으면 그 해에, 없으면 사진을 보고 연도를 짐작해서 넣어 둘게요.</p>
-        <label class="btn-ink" for="file-input">첫 사진 올리기</label></div>`;
+      album.innerHTML = `<div class="empty">
+        <h2>아직 사진이 없습니다</h2>
+        <p>사진을 올리면 촬영 연도에 맞춰 정리됩니다.</p>
+        <label class="btn btn-primary" for="file-input">사진 올리기</label></div>`;
       yearIndex.innerHTML = '';
       return;
     }
@@ -65,25 +61,52 @@
     let idx = 0;
     album.innerHTML = gs.map(([year, list]) => {
       const known = year !== 'unknown';
-      const guessed = list.filter((p) => p.yearSource === 'ai').length;
       const items = list.map((p) => {
         const i = idx++;
-        return `<button class="print" type="button" data-i="${i}" aria-label="${esc(known ? year + '년 사진' : '연도 미상 사진')} 크게 보기">
-          <img src="${esc(p.thumb)}" alt="" loading="lazy" decoding="async">
-          <figcaption><span>${esc(dateLabel(p))}</span>${stamp(p)}</figcaption></button>`;
+        return `<button class="tile" type="button" data-i="${i}" aria-label="${esc(known ? `${year}년 사진` : '연도 미상 사진')} 크게 보기">
+          <img src="${esc(p.thumb)}" alt="" loading="lazy" decoding="async"></button>`;
       }).join('');
-      return `<section class="year-section" id="y-${year}">
+      return `<section class="year-section" id="y-${esc(year)}">
         <header class="year-head">
-          <h2 class="year-num${known ? '' : ' unknown'}">${known ? year : '연도 미상'}</h2>
-          <p class="year-side"><strong>${known ? '년의 사진' : '언제인지 알려 주세요'}</strong>${list.length}장${guessed ? ` · 추정 ${guessed}장` : ''}</p>
+          <h2 class="year-title${known ? '' : ' unknown'}">${known ? esc(year) : '연도 미상'}</h2>
+          <span class="year-count">${list.length}장</span>
         </header>
         <div class="grid">${items}</div></section>`;
     }).join('');
-    yearIndex.innerHTML = gs.map(([y]) => `<a href="#y-${y}">${y === 'unknown' ? '미상' : y}</a>`).join('');
+    yearIndex.innerHTML = `<a class="year-pill" href="#album" data-year="all">전체</a>` +
+      gs.map(([y]) => `<a class="year-pill" href="#y-${esc(y)}" data-year="${esc(y)}">${y === 'unknown' ? '미상' : esc(y)}</a>`).join('');
+    updateActiveYear();
   }
 
+  // ---------- year index ----------
+  let scrollTick = false;
+  function updateActiveYear() {
+    const pills = yearIndex.querySelectorAll('.year-pill');
+    if (!pills.length) return;
+    const mark = window.scrollY + 130;
+    let active = 'all';
+    for (const sec of album.querySelectorAll('.year-section')) {
+      if (sec.offsetTop <= mark) active = sec.id.slice(2);
+    }
+    if (window.scrollY < 40) active = 'all';
+    pills.forEach((p) => p.classList.toggle('active', p.dataset.year === active));
+  }
+  window.addEventListener('scroll', () => {
+    if (scrollTick) return;
+    scrollTick = true;
+    requestAnimationFrame(() => { scrollTick = false; updateActiveYear(); });
+  }, { passive: true });
+  yearIndex.addEventListener('click', (e) => {
+    const pill = e.target.closest('.year-pill');
+    if (!pill) return;
+    e.preventDefault();
+    if (pill.dataset.year === 'all') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const sec = document.getElementById(`y-${pill.dataset.year}`);
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   album.addEventListener('click', (e) => {
-    const b = e.target.closest('.print');
+    const b = e.target.closest('.tile');
     if (b) open(+b.dataset.i);
   });
 
@@ -100,12 +123,14 @@
     img.src = p.src;
     img.alt = p.year ? `${p.year}년 사진` : '연도 미상 사진';
     $('#lb-count').textContent = `${current + 1} / ${photos.length}`;
-    $('#lb-year').textContent = p.year ? `${p.year}년${p.yearSource === 'ai' ? ' (추정)' : ''}${dateLabel(p) ? ' ' + dateLabel(p) : ''}` : '연도 미상';
-    $('#lb-source').textContent = SOURCE_LABEL[p.yearSource] || '';
-    const [conf, reason] = String(p.aiNote || '').split('|');
-    const note = $('#lb-note');
-    note.textContent = p.yearSource === 'ai' ? `AI 확신 정도: ${CONF[conf] || '낮음'} · 틀렸다면 아래에서 고쳐 주세요` : '';
-    note.title = p.yearSource === 'ai' && reason ? reason : '';
+    $('#lb-year').textContent = p.year ? String(p.year) : '연도 미상';
+    const [conf] = String(p.aiNote || '').split('|');
+    const bits = [SOURCE_LABEL[p.yearSource] || ''];
+    const d = dateLabel(p);
+    if (d) bits.push(d);
+    if (p.yearSource === 'ai') bits.push(`확신도 ${CONF[conf] || '낮음'}`);
+    $('#lb-source').textContent = bits.filter(Boolean).join(' · ');
+    $('#lb-note').textContent = p.yearSource === 'ai' ? 'AI가 추정한 연도입니다. 다르면 아래에서 고칠 수 있습니다.' : '';
     $('#lb-year-input').value = p.year || '';
     $('#lb-orig').href = p.src;
     $('#lb-prev').hidden = current <= 0;
@@ -142,7 +167,7 @@
   });
   $('#lb-delete').onclick = async () => {
     const p = photos[current];
-    if (!confirm('이 사진을 앨범에서 지울까요? 되돌릴 수 없어요.')) return;
+    if (!confirm('이 사진을 삭제할까요? 되돌릴 수 없습니다.')) return;
     try {
       await api(`/api/photos/${p.id}`, { method: 'DELETE' });
       await load();
@@ -177,20 +202,19 @@
 
   function resultText(p) {
     if (!p.year) return '연도 미상';
-    if (p.yearSource === 'ai') return `${p.year}년 추정`;
-    return `${p.year}년`;
+    return p.yearSource === 'ai' ? `${p.year}년 · 추정` : `${p.year}년`;
   }
 
   async function uploadOne(file, row) {
     const st = row.querySelector('.st');
     try {
-      st.textContent = '준비 중…';
+      st.textContent = '준비 중';
       let thumb = null;
       try { thumb = await makeThumb(file); } catch { thumb = null; }
       const fd = new FormData();
       fd.append('file', file, file.name);
       if (thumb) fd.append('thumb', thumb, 'thumb.jpg');
-      st.textContent = '올리는 중…';
+      st.textContent = '올리는 중';
       const { photo } = await api('/api/photos', { method: 'POST', body: fd });
       st.textContent = resultText(photo);
       st.classList.add('ok');
@@ -206,7 +230,7 @@
     tray.hidden = false;
     const jobs = files.map((f) => {
       const li = document.createElement('li');
-      li.innerHTML = `<span class="fname">${esc(f.name)}</span><span class="st">기다리는 중</span>`;
+      li.innerHTML = `<span class="fname">${esc(f.name)}</span><span class="st">대기</span>`;
       list.prepend(li);
       return () => uploadOne(f, li);
     });
@@ -226,5 +250,5 @@
     if (e.dataTransfer?.files?.length) enqueue([...e.dataTransfer.files]);
   });
 
-  load().catch((err) => { album.innerHTML = `<p class="empty">앨범을 불러오지 못했어요. ${esc(err.message)}</p>`; });
+  load().catch((err) => { album.innerHTML = `<p class="empty">사진을 불러오지 못했습니다. ${esc(err.message)}</p>`; });
 })();
