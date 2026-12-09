@@ -5,6 +5,7 @@
   const yearIndex = $('#year-index');
   const lb = $('#lightbox');
   let photos = [];
+  let storedBytes = 0;
   let current = -1;
 
   const SOURCE_LABEL = {
@@ -20,6 +21,11 @@
     if (p.takenAt) { const [, m, d] = p.takenAt.slice(0, 10).split('-'); return `${+m}월 ${+d}일`; }
     return '';
   }
+  function sizeLabel(bytes) {
+    if (!bytes) return '';
+    const mb = bytes / 1048576;
+    return ` · ${mb >= 10 ? Math.round(mb) : mb.toFixed(1)}MB`;
+  }
 
   async function api(path, opts = {}) {
     const res = await fetch(path, { credentials: 'same-origin', ...opts });
@@ -32,6 +38,7 @@
   async function load() {
     const data = await api('/api/photos');
     photos = data.photos;
+    storedBytes = Number(data.bytes) || 0;
     render();
   }
 
@@ -48,7 +55,7 @@
   function render() {
     album.setAttribute('aria-busy', 'false');
     const total = photos.length;
-    $('#issue-line').textContent = total ? `${total}장` : '';
+    $('#issue-line').textContent = total ? `${total}장${sizeLabel(storedBytes)}` : '';
     if (!total) {
       album.innerHTML = `<div class="empty">
         <h2>아직 사진이 없습니다</h2>

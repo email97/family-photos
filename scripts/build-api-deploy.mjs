@@ -9,6 +9,7 @@ const src = (f) => fs.readFileSync(path.join(root, 'src', f), 'utf8');
 const modules = [
   ['worker.js', 'application/javascript+module'],
   ['exif.js', 'application/javascript+module'],
+  ['image-type.js', 'application/javascript+module'],
   ['login.html', 'text/plain'],
   ['app.html', 'text/plain'],
   ['style.css', 'text/plain'],

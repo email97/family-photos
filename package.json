@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "check": "node --check src/worker.js && node --check src/exif.js && node --check src/client.js"
+    "check": "node --check src/worker.js && node --check src/exif.js && node --check src/image-type.js && node --check src/client.js",
+    "test": "node test-worker.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

@@ -1,4 +1,5 @@
 import { readExifDate } from './exif.js';
+import { detectImageType, SERVABLE_TYPES } from './image-type.js';
 import LOGIN_HTML from './login.html';
 import APP_HTML from './app.html';
 import STYLE_CSS from './style.css';
@@ -68,6 +69,22 @@ async function isAuthed(req, env) {
 function sameOrigin(req) {
   const o = req.headers.get('Origin');
   return !o || o === new URL(req.url).origin;
+}
+
+// Password guessing gets slower instead of being answered instantly. The
+// counter lives in this isolate only, so it is a speed bump, not a wall.
+const loginFails = new Map();
+const LOGIN_MAX_DELAY = 5000;
+function clientKey(req) {
+  return req.headers.get('CF-Connecting-IP') || 'unknown';
+}
+function noteLoginFailure(req) {
+  const key = clientKey(req);
+  const record = loginFails.get(key) || { count: 0 };
+  record.count += 1;
+  if (loginFails.size > 1000) loginFails.clear();
+  loginFails.set(key, record);
+  return Math.min(800 * 2 ** Math.min(record.count - 1, 3), LOGIN_MAX_DELAY);
 }
 
 // ---------- storage (R2 if bound, otherwise KV) ----------
@@ -149,7 +166,8 @@ async function listPhotos(env) {
   const { results } = await env.DB.prepare(
     `SELECT * FROM photos ORDER BY year IS NULL, year DESC, COALESCE(taken_at, uploaded_at) DESC`
   ).all();
-  return json({ photos: results.map(rowOut) });
+  const totals = await env.DB.prepare(`SELECT COALESCE(SUM(size), 0) AS bytes FROM photos`).first();
+  return json({ photos: results.map(rowOut), bytes: Number(totals?.bytes || 0) });
 }
 
 async function uploadPhoto(req, env) {
@@ -157,33 +175,37 @@ async function uploadPhoto(req, env) {
   const form = await req.formData();
   const file = form.get('file');
   if (!file || typeof file === 'string') return json({ error: '사진 파일이 없습니다.' }, 400);
-  if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|heic|heif|webp|gif)$/i.test(file.name || ''))
-    return json({ error: '이미지 파일만 올릴 수 있습니다.' }, 415);
   if (file.size > st.maxBytes) return json({ error: `파일이 너무 큽니다 (최대 ${Math.floor(st.maxBytes / 1048576)}MB).` }, 413);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const thumb = form.get('thumb');
   const thumbBytes = thumb && typeof thumb !== 'string' && thumb.size > 0 && thumb.size < 4 * 1024 * 1024
     ? new Uint8Array(await thumb.arrayBuffer()) : null;
-  const ct = file.type || 'application/octet-stream';
+  // Trust the bytes, not the browser's claimed type: a renamed file must not be
+  // stored (and served back) as whatever it says it is.
+  const ct = detectImageType(bytes);
+  if (!ct) return json({ error: '이미지 파일만 올릴 수 있습니다.' }, 415);
   const id = `${Date.now().toString(36)}${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
+
+  const thumbType = thumbBytes ? detectImageType(thumbBytes) : null;
+  const usableThumb = thumbType === 'image/jpeg' ? thumbBytes : null;
 
   let year = null, source = 'unknown', takenAt = null, note = null;
   const exif = readExifDate(bytes.buffer);
   if (exif) { year = exif.year; takenAt = exif.takenAt; source = 'exif'; }
   else {
-    const aiInput = thumbBytes ? [thumbBytes, 'image/jpeg']
-      : (bytes.length <= 3 * 1024 * 1024 && /^image\/(jpeg|png|webp)$/.test(ct) ? [bytes, ct] : null);
+    const aiInput = usableThumb ? [usableThumb, 'image/jpeg']
+      : (bytes.length <= 3 * 1024 * 1024 && /^image\/(jpeg|png|webp|avif)$/.test(ct) ? [bytes, ct] : null);
     const guess = aiInput ? await estimateYear(env, aiInput[0], aiInput[1]) : null;
     if (guess) { year = guess.year; note = guess.note; source = 'ai'; }
   }
 
   await st.put(`orig/${id}`, bytes, ct);
-  if (thumbBytes) await st.put(`thumb/${id}`, thumbBytes, 'image/jpeg');
+  if (usableThumb) await st.put(`thumb/${id}`, usableThumb, 'image/jpeg');
   const name = String(file.name || '').slice(0, 200);
   await env.DB.prepare(
     `INSERT INTO photos (id, year, year_source, taken_at, uploaded_at, filename, content_type, size, has_thumb, ai_note) VALUES (?,?,?,?,?,?,?,?,?,?)`
-  ).bind(id, year, source, takenAt, new Date().toISOString(), name, ct, bytes.length, thumbBytes ? 1 : 0, note).run();
+  ).bind(id, year, source, takenAt, new Date().toISOString(), name, ct, bytes.length, usableThumb ? 1 : 0, note).run();
   const row = await env.DB.prepare(`SELECT * FROM photos WHERE id = ?`).bind(id).first();
   return json({ photo: rowOut(row) }, 201);
 }
@@ -209,10 +231,16 @@ async function deletePhoto(env, id) {
 async function serveImage(env, id, kind) {
   const obj = await storage(env).get(`${kind}/${id}`);
   if (!obj) return respond('not found', { status: 404 });
-  return respond(obj.body, { headers: {
-    'Content-Type': obj.ct || 'application/octet-stream',
+  // Only ever answer with a known image type: anything else is downloaded as
+  // an opaque file instead of being rendered in our origin.
+  const type = String(obj.ct || '').toLowerCase();
+  const safe = SERVABLE_TYPES.has(type) ? type : 'application/octet-stream';
+  const headers = {
+    'Content-Type': safe,
     'Cache-Control': 'private, max-age=31536000, immutable',
-  } });
+  };
+  if (safe === 'application/octet-stream') headers['Content-Disposition'] = 'attachment';
+  return respond(obj.body, { headers });
 }
 
 // ---------- router ----------
@@ -234,13 +262,15 @@ export default {
       const form = await req.formData().catch(() => null);
       const pw = form?.get('password');
       if (typeof pw === 'string' && env.FAMILY_PASSWORD && (await equalSecret(pw.trim(), env.FAMILY_PASSWORD))) {
+        loginFails.delete(clientKey(req));
         const cookie = `${COOKIE}=${await makeSession(env)}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`;
         return redirect('/', { 'Set-Cookie': cookie });
       }
-      await new Promise((r) => setTimeout(r, 800)); // slow down guessing
+      await new Promise((r) => setTimeout(r, noteLoginFailure(req))); // slow down guessing
       return redirect('/login?e=1');
     }
     if (p === '/logout' && m === 'POST') {
+      if (!sameOrigin(req)) return respond('forbidden', { status: 403 });
       return redirect('/login', { 'Set-Cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax` });
     }
 
